@@ -36,7 +36,7 @@ python3 cpu_bench.py [options]
 | **`threaded`** | `ThreadPoolExecutor` | 1 Core (at a time) | Constrained by the **GIL**. Bytecode is serialized; switching overhead makes it equal to or slower than sequential. |
 | **`parallel`** | `ProcessPoolExecutor` | All Available Cores | Bypasses the GIL by spawning worker processes with independent interpreters. Delivers true multi-core speedup for compute-heavy tasks. |
 
-## Examples
+## Sample
 
 ### Matrix Multiplication Benchmark
 
@@ -53,7 +53,7 @@ python3 cpu_bench.py -r 500 -c 500 --random -m parallel -o mult
 
 > [!NOTE]
 > - **Matrix Multiplication (`mult`)**: Heavy computation heavily outweighs inter-process communication (IPC) costs, so `-m parallel` yields significant speedups.
-> - **Matrix Addition (`add`)**: The computation is lightweight ($O(N^2)$), meaning the overhead of serializing (pickling) large matrices between worker processes can make `parallel` slower than `sequential`.
+> - **Matrix Addition (`add`)**: The computation is lightweight, meaning the overhead of serializing (pickling) large matrices between worker processes can make `parallel` slower than `sequential`.
 > - **Threads and the GIL**: In standard CPython, `-m threaded` cannot run pure Python bytecode simultaneously on multiple cores due to the Global Interpreter Lock.
 
 ## Tests
