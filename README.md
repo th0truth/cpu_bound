@@ -9,7 +9,7 @@ CPU-bound matrix operations benchmark comparing **sequential**, **multithreaded*
 ## Requirements
 
 - Python 3.10+
-- Standard library only (`argparse`, `concurrent.futures`, `time`, `random`, `typing`, `abc`, `logging`)
+- Standard library only (`argparse`, `concurrent.futures`, `time`, `random`, `typing`, `abc`, `logging`, `unittest`)
 
 ## Usage
 
@@ -38,7 +38,7 @@ python3 cpu_bench.py [options]
 
 ## Examples
 
-### Matrix Multiplication Benchmark ($O(N^3)$ — Compute Heavy)
+### Matrix Multiplication Benchmark
 
 ```bash
 # Sequential multiplication (baseline)
@@ -51,23 +51,24 @@ python3 cpu_bench.py -r 500 -c 500 --random -m threaded -o mult
 python3 cpu_bench.py -r 500 -c 500 --random -m parallel -o mult
 ```
 
-### Matrix Addition Benchmark ($O(N^2)$ — Memory / IPC Bound)
-
-```bash
-# Sequential addition
-python3 cpu_bench.py -r 2000 -c 2000 --random -m sequential -o add
-
-# Multithreaded addition
-python3 cpu_bench.py -r 2000 -c 2000 --random -m threaded -o add
-
-# Multiprocessing addition
-python3 cpu_bench.py -r 2000 -c 2000 --random -m parallel -o add
-```
-
 > [!NOTE]
 > - **Matrix Multiplication (`mult`)**: Heavy computation heavily outweighs inter-process communication (IPC) costs, so `-m parallel` yields significant speedups.
 > - **Matrix Addition (`add`)**: The computation is lightweight ($O(N^2)$), meaning the overhead of serializing (pickling) large matrices between worker processes can make `parallel` slower than `sequential`.
 > - **Threads and the GIL**: In standard CPython, `-m threaded` cannot run pure Python bytecode simultaneously on multiple cores due to the Global Interpreter Lock.
+
+## Tests
+
+The test suite uses Python's built-in `unittest` framework:
+
+```bash
+python3 -m unittest -v
+```
+
+Or run a specific test module:
+
+```bash
+python3 -m unittest tests/test_matrix.py -v
+```
 
 ## License
 
