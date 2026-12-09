@@ -1,20 +1,50 @@
+<p align="center">
+  <img src="assets/logo.png" alt="cpu_bound" width="260">
+</p>
+
+
 # cpu_bound
 
-CPU-bound matrix operations benchmark comparing **sequential**, **multithreaded**, and **multiprocessing** execution in Python.
+Matrix-operation benchmark comparing **CPU** execution (sequential, threaded,
+multiprocessing) with **GPU** execution (custom CUDA kernels), to study the
+Python Global Interpreter Lock (GIL), process serialization overhead, and GPU
+kernel speedups.
 
 ## Overview
 
-`cpu_bound` is a benchmark designed to explore CPU-bound performance in Python. It compares single-threaded, multi-threaded, and multi-process execution across matrix addition, multiplication, and transposition to analyze Python's Global Interpreter Lock (GIL), process serialization overhead, and multi-core scaling.
+`cpu_bound` runs the same operations — matrix addition, multiplication, and
+transposition — across four backends:
+
+- **`sequential`** — a single Python thread.
+- **`threaded`** — `ThreadPoolExecutor`, constrained by the GIL.
+- **`parallel`** — `ProcessPoolExecutor`, true multi-core execution via
+  separate interpreters.
+- **GPU** — custom CUDA kernels launched through `cuda.core`, with CuPy arrays
+  and memory management.
+
+The timing harness (`utils/task.py`) creates the inputs before starting the
+clock and synchronizes the device before stopping it, so CPU and GPU timings are
+measured on the same basis.
 
 ## Requirements
 
-- Python 3.10+
-- Standard library only (`argparse`, `concurrent.futures`, `time`, `random`, `typing`, `abc`, `logging`, `unittest`)
+- Python 3.13+
+- [uv](https://docs.astral.sh/uv/)
+- NVIDIA GPU with CUDA 13 support (optional)
+
+## Installation
+
+```bash
+uv sync
+
+nvidia-smi
+python3 -c "import cupy; print(cupy.cuda.runtime.getDeviceCount())"
+```
 
 ## Usage
 
 ```bash
-python3 cpu_bench.py [options]
+python3 bench.py [options]
 ```
 
 ### Options
@@ -24,31 +54,39 @@ python3 cpu_bench.py [options]
 | `-r` | `--rows` | Number of rows (required) | — |
 | `-c` | `--cols` | Number of columns (required) | — |
 | `-o` | `--op` | Operation: `add`, `mult`, `transpose` | `add` |
-| `-m` | `--mode` | Execution mode: `sequential`, `threaded`, `parallel` | `sequential` |
 | | `--random` | Fill matrices with random floats instead of zeros | `False` |
+| | `--cpu` | Run on CPU with the default (sequential) mode | — |
+| | `--gpu` | Run on the GPU with CUDA kernels | — |
+| `-m` | `--mode` | CPU execution mode: `sequential`, `threaded`, `parallel` | `sequential` |
 | `-h` | `--help` | Show usage information | — |
 
-## Execution Modes
+A backend selector is required: pass one of `--cpu`, `--gpu`, or `-m MODE`.
+`--gpu` and `-m` are mutually exclusive.
 
-| Mode | Implementation | CPU Cores Used | Behavior on CPU-Bound Tasks |
-| :--- | :--- | :--- | :--- |
-| **`sequential`** | Single thread | 1 Core | Baseline single-core execution. |
-| **`threaded`** | `ThreadPoolExecutor` | 1 Core (at a time) | Constrained by the **GIL**. Bytecode is serialized; switching overhead makes it equal to or slower than sequential. |
-| **`parallel`** | `ProcessPoolExecutor` | All Available Cores | Bypasses the GIL by spawning worker processes with independent interpreters. Delivers true multi-core speedup for compute-heavy tasks. |
-
-## Sample
-
-### Matrix Multiplication Benchmark
+### CPU benchmarks
 
 ```bash
 # Sequential multiplication (baseline)
-python3 cpu_bench.py -r 500 -c 500 --random -m sequential -o mult
+uv run python bench.py -r 500 -c 500 -o mult --random -m sequential
 
 # Multithreaded multiplication (GIL-bound)
-python3 cpu_bench.py -r 500 -c 500 --random -m threaded -o mult
+uv run python bench.py -r 500 -c 500 -o mult --random -m threaded
 
-# Multiprocessing multiplication (True multi-core parallelism)
-python3 cpu_bench.py -r 500 -c 500 --random -m parallel -o mult
+# Multiprocessing multiplication (true multi-core parallelism)
+uv run python bench.py -r 500 -c 500 -o mult --random -m parallel
+```
+
+### GPU benchmarks
+
+```bash
+# CUDA addition
+uv run python bench.py -r 500 -c 500 -o add --random --gpu
+
+# CUDA multiplication
+uv run python bench.py -r 500 -c 500 -o mult --random --gpu
+
+# CUDA transpose
+uv run python bench.py -r 500 -c 500 -o transpose --random --gpu
 ```
 
 > [!NOTE]
@@ -56,20 +94,26 @@ python3 cpu_bench.py -r 500 -c 500 --random -m parallel -o mult
 > - **Matrix Addition (`add`)**: The computation is lightweight, meaning the overhead of serializing (pickling) large matrices between worker processes can make `parallel` slower than `sequential`.
 > - **Threads and the GIL**: In standard CPython, `-m threaded` cannot run pure Python bytecode simultaneously on multiple cores due to the Global Interpreter Lock.
 
+## Sample output
+
+```text
+2026-12-09 12:26:44,470 - __main__ - INFO - Running 'add' on 500x500 matrices...
+2026-12-09 12:26:44,470 - __main__ - INFO - Operation completed in 0.0073 seconds.
+```
+
 ## Tests
 
 The test suite uses Python's built-in `unittest` framework:
 
 ```bash
-python3 -m unittest -v
+uv run python -m unittest -v
 ```
 
-Or run a specific test module:
-
 ```bash
-python3 -m unittest tests/test_matrix.py -v
+uv run python -m unittest tests.test_matrix -v
 ```
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for
+details.
