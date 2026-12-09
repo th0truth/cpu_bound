@@ -1,3 +1,18 @@
+# ABOUT CUDA:
+#   https://softwaresystemdesign.com/
+#   https://docs.cupy.dev/en/stable/user_guide/basic.html
+# 
+# CUDA Matrix Addition:
+#  https://github.com/jcbacong/CUDA-matrix-addition/blob/master/main.cu
+#
+# CUDA Matrix Multiplication:
+#   https://medium.com/@dhanushg295/mastering-cuda-matrix-multiplication-an-introduction-to-shared-memory-tile-memory-coalescing-and-d7979499b9c5
+# 
+# CUDA Matrix Transpose:
+#   https://github.com/Luca-Dalmasso/matrixTransposeCUDA/blob/master/matrixTranspose.cu
+# 
+
+
 from dataclasses import dataclass
 
 
@@ -57,6 +72,22 @@ KERNEL_MATRIX_MULTIPLICATION = KernelSpec(
 
         if (row < M && col < N) {
             C[row * N + col] = value;
+        }
+    }
+    """
+)
+
+
+KERNEL_MATRIX_TRANSPOSE = KernelSpec(
+    "MatrixTranspose",
+    r"""
+    __global__ void MatrixTranspose(double *A, double *C, int rows, int cols)
+    {
+        int col = blockIdx.x * blockDim.x + threadIdx.x;
+        int row = blockIdx.y * blockDim.y + threadIdx.y;
+
+        if (row < rows && col < cols) {
+            C[col * rows + row] = A[row * cols + col]; 
         }
     }
     """

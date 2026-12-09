@@ -13,7 +13,8 @@ from utils.constants import Matrix2D
 from .kernel import (
     KernelSpec,
     KERNEL_MATRIX_ADDITION,
-    KERNEL_MATRIX_MULTIPLICATION
+    KERNEL_MATRIX_MULTIPLICATION,
+    KERNEL_MATRIX_TRANSPOSE
 )
 
 
@@ -80,9 +81,19 @@ class MatrixGPU(MatrixBase):
         return c
 
     def transpose(self, A: Matrix2D):
-        raise NotImplementedError(
-            "Transpose method not implemented yet."
+        a = cp.asarray(A, dtype=self._dtype)
+        c = cp.empty((a.shape[1], a.shape[0]), dtype=self._dtype)
+
+        rows, cols = a.shape
+
+        config = self._allocate_threads(rows, cols)
+
+        launch(
+            self._stream, config, self._transpose_kernel,
+            a.data.ptr, c.data.ptr, rows, cols
         )
+
+        return c
 
     def _compile_kernel(self, spec: KernelSpec, code_type: str = "c++"):
         prog = Program(spec.code, code_type=code_type, options=self._options)
@@ -108,3 +119,7 @@ class MatrixGPU(MatrixBase):
     @cached_property
     def _mul_kernel(self):
         return self._compile_kernel(KERNEL_MATRIX_MULTIPLICATION)
+
+    @cached_property
+    def _transpose_kernel(self):
+        return self._compile_kernel(KERNEL_MATRIX_TRANSPOSE)
