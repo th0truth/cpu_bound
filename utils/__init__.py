@@ -7,12 +7,12 @@ from .cpu.matrix import (
     MatrixThreading,
     MatrixParallel
 )
-from .cpu.task import cpu_bound
+from .task import benchmark
 from .gpu.matrix import MatrixGPU
 
 
 __all__ = [
     "MatrixBase", "Matrix1D", "Matrix2D", "MatrixOp", "options",
     "MatrixSequentially", "MatrixThreading", "MatrixParallel",
-    "MatrixGPU", "setup_logger", "setup_logging", "get_logger"
+    "MatrixGPU", "benchmark", "setup_logging", "get_logger"
 ]

@@ -1,7 +1,6 @@
 from utils import (
-    MatrixSequentially, MatrixThreading,
-    MatrixParallel, MatrixGPU,
-    cpu_bound, setup_logging, get_logger, options
+    MatrixSequentially, MatrixThreading, MatrixParallel, MatrixGPU,
+    benchmark, options, setup_logging, get_logger
 )
 
 
@@ -11,8 +10,10 @@ logger = get_logger(__name__)
 
 def main():
     args = options()
-
-    if args.cpu and args.mode:
+    
+    if args.gpu:
+        matrix = MatrixGPU()
+    else:
         match args.mode:
             case "sequential":
                 matrix = MatrixSequentially()
@@ -22,9 +23,6 @@ def main():
                 matrix = MatrixParallel()
             case _:
                 raise ValueError(f"Unknown mode: {args.mode}")
-
-    if args.gpu and not args.mode:
-        matrix = MatrixGPU()
 
     operations = {
         "add": matrix.addition,
@@ -38,7 +36,7 @@ def main():
         f"Running '{args.op}' on {args.rows}x{args.cols} matrices..."
     )
     
-    elapsed = cpu_bound(
+    elapsed = benchmark(
         args.rows, args.cols, selected_op, args.random, matrix
     )
 

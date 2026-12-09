@@ -4,13 +4,18 @@ import time
 from utils import MatrixOp, MatrixBase 
 
 
-def cpu_bound(
+def benchmark(
     rows: int, cols: int,
     operation: MatrixOp, rand: bool = False,
     matrix: Optional[MatrixBase] = None
 ) -> float:
+    if not matrix:
+        raise ValueError("Matrix backend is required.")
+    
     A = matrix.create(rows, cols, rand=rand)
     B = matrix.create(rows, cols, rand=rand)
+
+    matrix.sync()
     
     start_time = time.perf_counter()
 
