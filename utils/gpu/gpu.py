@@ -1,41 +1,70 @@
+import math
+
 from cuda.core import (
     Device, LaunchConfig,
     Program, ProgramOptions, launch
 )
 import cupy as cp
 
+from kernel import KERNEL_MATRIX_ADDITION
 
-# Initialize the GPU
-gpu = Device()
+
+# -----------------------------
+# Initialize GPU
+# -----------------------------
+gpu = Device(0)
 gpu.set_current()
 stream = gpu.create_stream()
+
 program_options = ProgramOptions(
     std="c++17", arch=f"sm_{gpu.arch}"
 )
 
-# size of the vectors
-size = 1024
+# -----------------------------
+# Matrix Size
+# -----------------------------
+N = 1024
+total_elements = N**2
 
-# allocating and populating the vectors on the GPU
-a_gpu = cp.random.rand(size, dtype=cp.float32)
-b_gpu = cp.random.rand(size, dtype=cp.float32)
-c_gpu = cp.zeros(size, dtype=cp.float32)
+# -----------------------------
+# Allocate & initialize on GPU
+# -----------------------------
+A = cp.random.rand(N, N).astype(cp.float32)
+B = cp.random.rand(N, N).astype(cp.float32)
+C = cp.zeros((N, N), dtype=cp.float32)
 
-# CUDA vector_add source code
-vector_add_cuda_code = r'''
-extern "C"
-__global__ void vector_add(const float * A, const float * B, float * C, const int size)
-{
-    int item = threadIdx.x;
-    C[item] = A[item] + B[item];
-}
-'''
+# -----------------------------
+# Compile the kernel
+# -----------------------------
+prog = Program(
+    KERNEL_MATRIX_ADDITION,
+    code_type="c++",
+    options=program_options
+)
+mod = prog.compile("cubin", name_expressions=("MatrixAddition",))
+matrix_addition_kernel = mod.get_kernel("MatrixAddition")
 
-# compiling the CUDA code
-prog = Program(vector_add_cuda_code, code_type="c++", options=program_options)
-mod = prog.compile("cubin", name_expressions=("vector_add",))
-vector_add_gpu = mod.get_kernel("vector_add")
+# -----------------------------
+# Launch configuration (2D)
+# -----------------------------
+threads_per_block = (16, 16)                    # 16 * 16 = 256 threads
+blocks_x = math.ceil(N / threads_per_block[0])
+blocks_y = math.ceil(N / threads_per_block[1])
 
-# execute the code on the GPU
-config = LaunchConfig(grid=(1, 1, 1), block=(size, 1, 1))
-launch(stream, config, vector_add_gpu, a_gpu.data.ptr, b_gpu.data.ptr, c_gpu.data.ptr, size)
+config = LaunchConfig(
+    grid=(blocks_x, blocks_y, 1),
+    block=(threads_per_block[0], threads_per_block[1], 1)
+)
+launch(
+    stream, config, matrix_addition_kernel,
+    A.data.ptr, A.data.ptr, A.data.ptr, N
+)
+
+stream.sync()
+
+# -----------------------------
+# Verify result
+# -----------------------------
+print("Max error:", cp.max(cp.abs(C - (A + B))))
+print("C[0,0] =", C[0, 0])
+print("Expected ≈", A[0, 0] + B[0, 0])
