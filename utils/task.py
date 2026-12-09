@@ -21,6 +21,8 @@ def benchmark(
 
     operation(A, B) 
 
+    matrix.sync()
+
     end_time = time.perf_counter()
 
     return end_time - start_time
