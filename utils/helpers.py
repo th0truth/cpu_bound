@@ -3,6 +3,7 @@ import argparse
 
 def options():
     parser = argparse.ArgumentParser()
+    group = parser.add_mutually_exclusive_group(required=True)
 
     parser.add_argument(
         "-r", "--rows", required=True, type=int,
@@ -24,9 +25,11 @@ def options():
         help="Generate random numbers instead of zeros."
     )
 
-    parser.add_argument(
+    group.add_argument("--cpu", action="store_true")
+    group.add_argument("--gpu", action="store_true")
+    group.add_argument(
         "-m", "--mode", choices=["sequential", "threaded", "parallel"],
-        default="sequential", help="Execution mode."
+        default="sequential", help="Execution modes for CPU benchmarking."
     )
 
     return parser.parse_args()
