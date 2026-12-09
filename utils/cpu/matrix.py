@@ -3,7 +3,7 @@ from concurrent.futures import (
 )
 from typing import List
 
-from utils.base import MatrixBase
+from utils.cpu.base import MatrixBase
 from utils.constants import Matrix2D
 
 
