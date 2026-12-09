@@ -68,16 +68,26 @@ class MatrixBase(ABC):
 
         return ranges
 
+    def sync(self):
+        pass
+
     @staticmethod
     def _validate_addition(A: Matrix2D, B: Matrix2D):
-        if not A or not B or len(A) != len(B) or len(A[0]) != len(B[0]):
+        if A is None or B is None or len(A) == 0 or len(B) == 0:
             raise ValueError("Matricies must have the same dimensions.")
+
+        if len(A) != len(B) or len(A[0]) != len(B[0]):
+            raise ValueError("Matrices must have the same dimensions.")
 
     @staticmethod
     def _validate_multiplication(A: Matrix2D, B: Matrix2D):
-        if not A or not B or len(A[0]) != len(B):
+        if A is None or B is None or len(A) == 0 or len(B) == 0:
             raise ValueError(
                 "Number of columns in A must equal number of rows in B."
             )
 
+        if len(A[0]) != len(B):
+            raise ValueError(
+                "Number of columns in A must equal number of rows in B."
+            )
        
