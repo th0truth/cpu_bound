@@ -12,7 +12,7 @@ from .kernel import KERNEL_MATRIX_ADDITION
 
 
 class MatrixGPU(MatrixBase):
-    def __init__(self, device: int = 0, dtype = cp.float32):
+    def __init__(self, device: int = 0, dtype = cp.double):
         self._device = Device(device)
         self._device.set_current()
         self._stream = self._device.create_stream()
@@ -21,32 +21,35 @@ class MatrixGPU(MatrixBase):
         )
         self._dtype = dtype
 
-    def _setup_program(self, kernel_code, code_type: str = "c++"):
-        return Program(
-            kernel_code, code_type=code_type, options=self._options
-        )
+    def create(
+        self, rows: int, cols: int, *, rand: bool = False
+    ) -> Matrix2D:
+        if rand:
+            return cp.random.rand(rows, cols, dtype=self._dtype)
+
+        return cp.zeros((rows, cols), dtype=self._dtype)
 
     def addition(
         self, A: Matrix2D, B: Matrix2D
     ) -> Matrix2D:
         self._validate_addition(A, B)
-
+        
         a = cp.asarray(A, dtype=self._dtype)
         b = cp.asarray(B, dtype=self._dtype)
         c = cp.empty_like(a)
-
-        n = a.shape[0]
+        
+        rows, cols = a.shape
 
         prog = self._setup_program(KERNEL_MATRIX_ADDITION[1])
 
-        mod = prog.compile("cubin", name_expressions=(KERNEL_MATRIX_ADDITION[0]))
+        mod = prog.compile("cubin", name_expressions=(KERNEL_MATRIX_ADDITION[0],))
         matrix_add_kernel = mod.get_kernel(KERNEL_MATRIX_ADDITION[0])
     
         # 16 * 16 = 256 threads
         threads_per_block = (16, 16)  
         
-        blocks_x = math.ceil(n / threads_per_block[0])
-        blocks_y = math.ceil(n / threads_per_block[1])
+        blocks_x = math.ceil(cols / threads_per_block[0])
+        blocks_y = math.ceil(rows / threads_per_block[1])
 
         config = LaunchConfig(
             grid=(blocks_x, blocks_y, 1),
@@ -54,8 +57,8 @@ class MatrixGPU(MatrixBase):
         )
 
         launch(
-            self._stream, config,
-            matrix_add_kernel, a, b, c, n
+            self._stream, config, matrix_add_kernel,
+            a.data.ptr, b.data.ptr, c.data.ptr, rows, cols
         )
 
         self._stream.sync()
@@ -71,3 +74,11 @@ class MatrixGPU(MatrixBase):
         raise NotImplementedError(
             "Transpose method not implemented yet."
         )
+
+    def _setup_program(self, kernel_code, code_type: str = "c++"):
+        return Program(
+            kernel_code, code_type=code_type, options=self._options
+        )
+
+    def sync(self):
+        self._stream.sync()
