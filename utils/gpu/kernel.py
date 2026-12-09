@@ -12,12 +12,12 @@ KERNEL_MATRIX_ADDITION = KernelSpec(
     r"""
     __global__ void MatrixAddition(const double *A, const double *B, double *C, int rows, int cols)
     {
-        int i = threadIdx.x + blockDim.x + threadIdx.x; // row
-        int j = threadIdx.y + blockDim.y + threadIdx.y; // col
+        int rowId = threadIdx.y + blockIdx.y * blockDim.y;
+        int colId = threadIdx.x + blockIdx.x * blockDim.x;
         
-        if (i < rows && j < cols) {
-            int idx = i * cols * j;
-            C[idx] = A[idx] + B[idx];
+        if (rowId < rows && colId < cols) {
+            int Idx = colId + rowId * cols;
+            C[Idx] = A[Idx] + B[Idx];
         }
     }
     """
@@ -27,38 +27,36 @@ KERNEL_MATRIX_ADDITION = KernelSpec(
 KERNEL_MATRIX_MULTIPLICATION = KernelSpec(
     "MatrixMultiplication",
     r"""
-    __global__ void MatrixMultiplication(double *A, double *B, double *C, int rows, int cols)
+    #define TILE_SIZE 16
+
+    __global__ void MatrixMultiplication(double *A, double *B, double *C, int M, int N, int K)
     {
         __shared__ double tile_A[TILE_SIZE][TILE_SIZE];
         __shared__ double tile_B[TILE_SIZE][TILE_SIZE];
 
-        int col = threadIdx.x + blockDim.x * TILE_SIZE;
-        double value = 0.0f;
-        
-        for(int i = 0; i < (N + TILE_SIZE -1)/ TILE_SIZE; i++) {
-            if(row < N && (i * TILE_SIZE + threadIdx.x) < N){
-                tile_A[threadIdx.y][threadIdx.x] = A[row * N + i * TILE_SIZE + threadIdx.x];
-            } else {
-                tile_A[threadIdx.y][threadIdx.x] = 0.0f;
-            }
-        
-            if(col < N && (i * TILE_SIZE + threadIdx.y) < N){
-                tile_B[threadIdx.y][threadIdx.x] = B[(i * TILE_SIZE + threadIdx.y) * N + col];
-            } else {
-                tile_B[threadIdx.y][threadIdx.x] = 0.0f;
-            }
-            
+        int tx = threadIdx.x, ty = threadIdx.y;
+        int row = blockIdx.y * TILE_SIZE + ty;
+        int col = blockIdx.x * TILE_SIZE + tx;
+        double value = 0.0;
+
+        for (int t = 0; t < (K + TILE_SIZE - 1) / TILE_SIZE; ++t) {
+            int a_col = t * TILE_SIZE + tx;
+            tile_A[ty][tx] = (row < M && a_col < K) ? A[row * K + a_col] : 0.0;
+
+            int b_row = t * TILE_SIZE + ty;
+            tile_B[ty][tx] = (b_row < K && col < N) ? B[b_row * N + col] : 0.0;
+
             __syncthreads();
-        
-            for(int j = 0; j < TILE_SIZE; j++){
-                value += tile_A[threadIdx.y][j] * tile_B[j][threadIdx.x];
+            
+            for (int k = 0; k < TILE_SIZE; ++k) {
+                value += tile_A[ty][k] * tile_B[k][tx];
             }
 
             __syncthreads();
         }
 
-        if (row < rows && col < cols) {
-            C[row * rows + col] = value;
+        if (row < M && col < N) {
+            C[row * N + col] = value;
         }
     }
     """

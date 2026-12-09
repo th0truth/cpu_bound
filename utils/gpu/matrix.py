@@ -11,7 +11,9 @@ from utils.base import MatrixBase
 from utils.constants import Matrix2D
 
 from .kernel import (
-    KernelSpec, KERNEL_MATRIX_ADDITION, KERNEL_MATRIX_MULTIPLICATION
+    KernelSpec,
+    KERNEL_MATRIX_ADDITION,
+    KERNEL_MATRIX_MULTIPLICATION
 )
 
 
@@ -24,6 +26,10 @@ class MatrixGPU(MatrixBase):
             std="c++17", arch=f"sm_{self._device.arch}"
         )
         self._dtype = dtype
+
+    def sync(self):
+        self._stream.sync()
+        cp.cuda.Device().synchronize()
 
     def create(
         self, rows: int, cols: int, *, rand: bool = False
@@ -44,23 +50,32 @@ class MatrixGPU(MatrixBase):
         
         rows, cols = a.shape
 
-        # 16 * 16 = 256 threads
-        threads_per_block = (16, 16)  
-        
-        blocks_x = math.ceil(cols / threads_per_block[0])
-        blocks_y = math.ceil(rows / threads_per_block[1])
-
-        config = LaunchConfig(
-            grid=(blocks_x, blocks_y, 1),
-            block=(threads_per_block[0], threads_per_block[1], 1)
-        )
+        config = self._allocate_threads(rows, cols)
 
         launch(
             self._stream, config, self._add_kernel,
             a.data.ptr, b.data.ptr, c.data.ptr, rows, cols
         )
 
-        self._stream.sync()
+        return c
+
+    def multiplication(self, A: Matrix2D, B: Matrix2D):
+        self._validate_multiplication(A, B)
+
+        a = cp.asarray(A, dtype=self._dtype)
+        b = cp.asarray(B, dtype=self._dtype)
+
+        M, K = a.shape
+        _, N = b.shape
+
+        c = cp.empty((M, N), dtype=self._dtype)
+
+        config = self._allocate_threads(M, N)
+        
+        launch(
+            self._stream, config, self._mul_kernel,
+            a.data.ptr, b.data.ptr, c.data.ptr, M, N, K
+        )
 
         return c
 
@@ -75,6 +90,17 @@ class MatrixGPU(MatrixBase):
 
         return mod.get_kernel(spec.name)
 
+    def _allocate_threads(self, rows: int, cols: int):
+        threads_per_block = (16, 16)  
+        
+        blocks_x = math.ceil(cols / threads_per_block[0])
+        blocks_y = math.ceil(rows / threads_per_block[1])
+
+        return LaunchConfig(
+            grid=(blocks_x, blocks_y, 1),
+            block=(threads_per_block[0], threads_per_block[1], 1)
+        )
+
     @cached_property
     def _add_kernel(self):
         return self._compile_kernel(KERNEL_MATRIX_ADDITION)
@@ -82,6 +108,3 @@ class MatrixGPU(MatrixBase):
     @cached_property
     def _mul_kernel(self):
         return self._compile_kernel(KERNEL_MATRIX_MULTIPLICATION)
-
-    def sync(self):
-        self._stream.sync()
