@@ -10,21 +10,12 @@ multiprocessing) with **GPU** execution (custom CUDA kernels), to study the
 Python Global Interpreter Lock (GIL), process serialization overhead, and GPU
 kernel speedups.
 
-## Overview
-
-`cpu_bound` runs the same operations — matrix addition, multiplication, and
-transposition — across four backends:
+## Features
 
 - **`sequential`** — a single Python thread.
 - **`threaded`** — `ThreadPoolExecutor`, constrained by the GIL.
-- **`parallel`** — `ProcessPoolExecutor`, true multi-core execution via
-  separate interpreters.
-- **GPU** — custom CUDA kernels launched through `cuda.core`, with CuPy arrays
-  and memory management.
-
-The timing harness (`utils/task.py`) creates the inputs before starting the
-clock and synchronizes the device before stopping it, so CPU and GPU timings are
-measured on the same basis.
+- **`parallel`** — `ProcessPoolExecutor`, true multi-core execution via separate interpreters.
+- **GPU** — custom CUDA kernels launched through `cuda.core`, with CuPy arrays and memory management.
 
 ## Requirements
 
@@ -60,8 +51,7 @@ python3 bench.py [options]
 | `-m` | `--mode` | CPU execution mode: `sequential`, `threaded`, `parallel` | `sequential` |
 | `-h` | `--help` | Show usage information | — |
 
-A backend selector is required: pass one of `--cpu`, `--gpu`, or `-m MODE`.
-`--gpu` and `-m` are mutually exclusive.
+A compute unit is required: pass one of `--cpu`, `--gpu`, or `-m MODE`.
 
 ### CPU benchmarks
 
